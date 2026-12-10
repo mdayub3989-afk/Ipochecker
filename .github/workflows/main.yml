@@ -1,0 +1,56 @@
+name: Run Custom White-Label AI Bot
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_minutes:
+        description: "Bot kitne minutes chalana hai? (max 340 recommended)"
+        required: true
+        default: "120"
+
+jobs:
+  run-custom-ai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout Private Repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Hindi & Unicode Fonts (for PDF)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-core fonts-dejavu-core
+
+      - name: Restore Bot Database
+        uses: actions/cache/restore@v4
+        with:
+          path: custom_ai.db
+          key: custom-ai-db-${{ github.run_id }}
+          restore-keys: |
+            custom-ai-db-
+
+      - name: Install Dependencies
+        run: |
+          pip install --upgrade pip
+          pip install pyTelegramBotAPI requests weasyprint fpdf2
+
+      - name: Run Custom AI Bot
+        env:
+          CUSTOM_AI_BOT_TOKEN: ${{ secrets.CUSTOM_AI_BOT_TOKEN }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          RUN_MINUTES: ${{ github.event.inputs.run_minutes || '120' }}
+          NOTIFY_ADMIN_ON_START: "1"
+        run: python my_custom_ai_bot.py
+
+      - name: Save Bot Database
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: custom_ai.db
+          key: custom-ai-db-${{ github.run_id }}
